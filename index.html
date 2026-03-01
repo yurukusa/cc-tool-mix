@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cc-tool-mix — Claude Code Tool Usage Breakdown</title>
+<meta name="description" content="See which tools Claude Code uses most in your sessions. Breaks down Bash, Read, Edit, Grep and more by category.">
+<meta property="og:title" content="cc-tool-mix — Claude Code Tool Usage Breakdown">
+<meta property="og:description" content="Which tools is Claude using in your sessions? See your tool mix breakdown.">
+<meta property="og:url" content="https://yurukusa.github.io/cc-tool-mix/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:site" content="@yurukusa_dev">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #0d1117; --card: #161b22; --border: #30363d;
+  --text: #e6edf3; --muted: #8b949e; --dim: #4a5568;
+  --blue: #58a6ff; --green: #3fb950; --yellow: #d29922;
+  --purple: #bc8cff; --cyan: #39d353; --orange: #f0883e;
+  --red: #f85149;
+}
+body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace; min-height: 100vh; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Landing */
+#landing {
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 2rem; text-align: center;
+}
+#landing h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; font-family: monospace; margin-bottom: 0.5rem; color: var(--cyan); }
+#landing .sub { color: var(--muted); font-size: 1.1rem; margin-bottom: 2.5rem; }
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: 12px; padding: 3rem 4rem;
+  cursor: pointer; transition: all 0.2s; max-width: 500px; width: 100%;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--cyan); background: rgba(57,211,83,0.05); }
+.drop-zone p { color: var(--muted); margin-bottom: 0.5rem; }
+.drop-zone .hint { font-size: 0.85rem; color: var(--dim); }
+.or { margin: 1.5rem 0; color: var(--dim); font-size: 0.9rem; }
+.cli-note {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem 1.5rem; font-family: monospace; font-size: 0.9rem;
+  color: var(--muted); max-width: 500px; width: 100%; text-align: left;
+}
+.cli-note .prompt { color: var(--dim); }
+.cli-note .cmd { color: var(--cyan); }
+
+/* Results */
+#results { display: none; max-width: 900px; margin: 0 auto; padding: 2rem; }
+.header { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
+.header h1 { font-size: 1.8rem; font-weight: 800; font-family: monospace; color: var(--cyan); }
+.header .meta { color: var(--muted); font-size: 0.9rem; }
+.btn { background: var(--card); border: 1px solid var(--border); color: var(--muted);
+  padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+.btn:hover { border-color: var(--cyan); color: var(--text); }
+
+.section { margin-bottom: 2.5rem; }
+.section h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--muted); margin-bottom: 1rem; }
+
+/* Category bars */
+.cat-grid { display: grid; gap: 0.6rem; }
+.bar-row { display: grid; grid-template-columns: 120px 1fr 60px 80px; gap: 1rem; align-items: center; }
+.bar-label { font-size: 0.9rem; font-weight: 600; }
+.bar-bg { background: var(--border); border-radius: 3px; height: 10px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+.bar-pct { font-size: 0.85rem; color: var(--muted); text-align: right; }
+.bar-count { font-size: 0.75rem; color: var(--dim); text-align: right; }
+
+/* Tool table */
+.tool-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.tool-table th { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border);
+  color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+.tool-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid rgba(48,54,61,0.4); }
+.tool-table tr:hover td { background: rgba(255,255,255,0.02); }
+.tool-tag { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 3px;
+  font-size: 0.7rem; font-weight: 600; margin-left: 0.5rem; }
+
+/* Insight card */
+.insight-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1.25rem 1.5rem; margin-bottom: 1rem;
+}
+.insight-card .icon { font-size: 1.2rem; margin-right: 0.5rem; }
+.insight-card .text { color: var(--text); }
+.insight-card .detail { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .bar-row { grid-template-columns: 90px 1fr 50px 60px; gap: 0.5rem; }
+  #results { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<div id="landing">
+  <h1>⚒ cc-tool-mix</h1>
+  <p class="sub">Which tools does Claude Code use most in your sessions?</p>
+
+  <div class="drop-zone" id="dropZone">
+    <p>📂 Drop your <code>~/.claude</code> folder here</p>
+    <p class="hint">or click to select the folder</p>
+    <input type="file" id="folderInput" webkitdirectory style="display:none">
+  </div>
+
+  <div class="or">— or run from CLI —</div>
+  <div class="cli-note">
+    <span class="prompt">$ </span><span class="cmd">npx cc-tool-mix</span><br>
+    <span class="prompt">$ </span><span class="cmd">npx cc-tool-mix --json | pbcopy</span>
+  </div>
+</div>
+
+<div id="results">
+  <div class="header">
+    <h1>⚒ cc-tool-mix</h1>
+    <span class="meta" id="totalMeta"></span>
+    <button class="btn" onclick="resetView()">← reset</button>
+  </div>
+
+  <div class="section">
+    <h2>Category Breakdown</h2>
+    <div class="cat-grid" id="catGrid"></div>
+  </div>
+
+  <div class="section">
+    <h2>Top Tools</h2>
+    <table class="tool-table">
+      <thead><tr><th>#</th><th>Tool</th><th>Category</th><th>Calls</th><th>%</th><th>Usage</th></tr></thead>
+      <tbody id="toolTableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Insights</h2>
+    <div id="insightsContainer"></div>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = {
+  'File Ops':  { tools: ['Read','Write','Edit','MultiEdit','NotebookEdit'], color: '#39d353' },
+  'Shell':     { tools: ['Bash'], color: '#d29922' },
+  'Search':    { tools: ['Grep','Glob'], color: '#58a6ff' },
+  'AI Agents': { tools: ['Task','TaskOutput','TaskStop','Agent','SendMessage'], color: '#bc8cff' },
+  'Web':       { tools: ['WebFetch','WebSearch'], color: '#3fb950' },
+  'UI / Flow': { tools: ['ExitPlanMode','EnterPlanMode','AskUserQuestion','Skill','EnterWorktree'], color: '#8b949e' },
+  'Other':     { tools: [], color: '#4a5568' },
+};
+function catOf(name) {
+  for (const [cat, info] of Object.entries(CATEGORIES)) {
+    if (cat === 'Other') continue;
+    if (info.tools.includes(name)) return cat;
+  }
+  return 'Other';
+}
+
+// File drop
+const dropZone = document.getElementById('dropZone');
+const folderInput = document.getElementById('folderInput');
+dropZone.addEventListener('click', () => folderInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); processFiles(e.dataTransfer.files); });
+folderInput.addEventListener('change', e => processFiles(e.target.files));
+
+async function processFiles(files) {
+  const tools = {};
+  let fileCount = 0;
+
+  for (const file of files) {
+    if (!file.name.endsWith('.jsonl')) continue;
+    // Only files in projects/ subdirectory
+    if (!file.webkitRelativePath.includes('/projects/')) continue;
+
+    fileCount++;
+    const text = await file.text();
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      let obj;
+      try { obj = JSON.parse(line); } catch { continue; }
+      if (obj.type !== 'assistant') continue;
+      const content = obj.message?.content;
+      if (!Array.isArray(content)) continue;
+      for (const c of content) {
+        if (c?.type !== 'tool_use') continue;
+        const name = c.name || 'unknown';
+        tools[name] = (tools[name] || 0) + 1;
+      }
+    }
+  }
+
+  if (Object.keys(tools).length === 0) {
+    alert('No tool usage data found. Make sure you dropped your ~/.claude folder (not a subfolder).');
+    return;
+  }
+
+  renderResults(tools, fileCount);
+}
+
+function renderResults(tools, fileCount) {
+  const total = Object.values(tools).reduce((s, n) => s + n, 0);
+
+  // Category totals
+  const catTotals = {};
+  for (const [name, count] of Object.entries(tools)) {
+    const cat = catOf(name);
+    catTotals[cat] = (catTotals[cat] || 0) + count;
+  }
+  const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+  // Sort tools
+  const sortedTools = Object.entries(tools).sort((a, b) => b[1] - a[1]).slice(0, 30);
+
+  // Render meta
+  document.getElementById('totalMeta').textContent =
+    `${total.toLocaleString()} total calls · ${fileCount} session files`;
+
+  // Render categories
+  const catGrid = document.getElementById('catGrid');
+  catGrid.innerHTML = '';
+  const maxCat = sortedCats[0][1];
+  for (const [cat, count] of sortedCats) {
+    const pct = count / total;
+    const color = CATEGORIES[cat]?.color || '#4a5568';
+    catGrid.innerHTML += `
+      <div class="bar-row">
+        <span class="bar-label" style="color:${color}">${cat}</span>
+        <div class="bar-bg"><div class="bar-fill" style="width:${(count/maxCat*100).toFixed(1)}%;background:${color}"></div></div>
+        <span class="bar-pct">${(pct*100).toFixed(1)}%</span>
+        <span class="bar-count">${count.toLocaleString()}</span>
+      </div>`;
+  }
+
+  // Render tools table
+  const tbody = document.getElementById('toolTableBody');
+  tbody.innerHTML = '';
+  sortedTools.forEach(([name, count], i) => {
+    const pct = count / total;
+    const cat = catOf(name);
+    const color = CATEGORIES[cat]?.color || '#4a5568';
+    const barW = (pct * 100 * 5).toFixed(0); // scale up for visibility
+    tbody.innerHTML += `
+      <tr>
+        <td style="color:var(--dim)">${i+1}</td>
+        <td style="font-weight:600;font-family:monospace">${name}
+          <span class="tool-tag" style="background:${color}22;color:${color}">${cat}</span>
+        </td>
+        <td style="color:var(--muted)">${cat}</td>
+        <td style="color:var(--text)">${count.toLocaleString()}</td>
+        <td style="color:var(--muted)">${(pct*100).toFixed(1)}%</td>
+        <td><div class="bar-bg" style="width:100px"><div class="bar-fill" style="width:${Math.min(barW,100)}%;background:${color}"></div></div></td>
+      </tr>`;
+  });
+
+  // Insights
+  const bashPct = (tools['Bash'] || 0) / total;
+  const searchPct = ((tools['Grep'] || 0) + (tools['Glob'] || 0)) / total;
+  const agentPct = ((tools['Task'] || 0) + (tools['Agent'] || 0)) / total;
+  const readVsEdit = tools['Read'] && tools['Edit'] ? Math.round((tools['Read'] / tools['Edit'])) : 0;
+
+  const insights = [];
+  if (bashPct > 0.35) {
+    insights.push({ icon: '🔨', text: `Heavy Bash user (${(bashPct*100).toFixed(0)}%)`,
+      detail: 'Try Grep/Glob for searches — they\'re built for it and faster for Claude.' });
+  } else if (bashPct > 0.2) {
+    insights.push({ icon: '🔧', text: `Moderate Bash usage (${(bashPct*100).toFixed(0)}%)`,
+      detail: 'Good balance. Bash is great for tasks that dedicated tools can\'t handle.' });
+  }
+  if (searchPct > 0.15) {
+    insights.push({ icon: '🔍', text: `Search-heavy workflow (${(searchPct*100).toFixed(0)}% Grep+Glob)`,
+      detail: 'You\'re using efficient search tools. Your sessions likely explore large codebases.' });
+  }
+  if (agentPct > 0.08) {
+    insights.push({ icon: '🤖', text: `Subagent-heavy (${(agentPct*100).toFixed(0)}% Task+Agent)`,
+      detail: 'Lots of parallel work happening. Claude is running multiple agents for you.' });
+  }
+  if (readVsEdit > 5) {
+    insights.push({ icon: '📚', text: `Read-heavy: ${readVsEdit} Reads per Edit`,
+      detail: 'Reading a lot before editing. This is normal for large codebases.' });
+  } else if (readVsEdit > 0 && readVsEdit <= 2) {
+    insights.push({ icon: '✏️', text: `Edit-efficient: ${readVsEdit} Reads per Edit`,
+      detail: 'Low read-to-edit ratio — Claude knows where things are in your codebase.' });
+  }
+
+  const container = document.getElementById('insightsContainer');
+  container.innerHTML = insights.length ? insights.map(ins => `
+    <div class="insight-card">
+      <span class="icon">${ins.icon}</span><span class="text">${ins.text}</span>
+      <div class="detail">${ins.detail}</div>
+    </div>`).join('') : '<p style="color:var(--muted)">No notable patterns detected.</p>';
+
+  // Show results
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+}
+
+function resetView() {
+  document.getElementById('landing').style.display = 'flex';
+  document.getElementById('results').style.display = 'none';
+  folderInput.value = '';
+}
+</script>
+</body>
+</html>
