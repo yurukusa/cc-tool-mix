@@ -63,4 +63,4 @@ Drop your `~/.claude` folder to see your breakdown instantly.
 
 Reads directly from `~/.claude/projects/` — no network, no auth, no tracking.
 
-MIT License · [cc-toolkit](https://yurukusa.github.io/cc-toolkit/) · 42 free tools
+MIT License · [cc-toolkit](https://yurukusa.github.io/cc-toolkit/) · 48 free tools
