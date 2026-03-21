@@ -1,7 +1,7 @@
 {
   "name": "cc-tool-mix",
   "version": "1.0.0",
-  "description": "See which tools Claude Code uses most in your sessions — break down by category and project.",
+  "description": "See which tools Claude Code uses most in your sessions \u2014 break down by category and project.",
   "bin": {
     "cc-tool-mix": "cli.mjs"
   },
@@ -32,5 +32,6 @@
   ],
   "scripts": {
     "prepublishOnly": "node --check cli.mjs"
-  }
+  },
+  "homepage": "https://github.com/yurukusa/cc-tool-mix#readme"
 }
